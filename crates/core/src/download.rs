@@ -6,8 +6,6 @@ use crate::{Result, Settings};
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use md5::Md5;
-use sha1::Sha1;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
@@ -31,34 +29,6 @@ pub fn sha256_file(path: &Path) -> Result<String> {
     Ok(format!("{:x}", h.finalize()))
 }
 
-fn sha1_file(path: &Path) -> Result<String> {
-    let mut h = Sha1::new();
-    let mut f = BufReader::new(File::open(path)?);
-    let mut buf = vec![0u8; 1024 * 1024];
-    loop {
-        let n = f.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    Ok(format!("{:x}", h.finalize()))
-}
-
-fn md5_file(path: &Path) -> Result<String> {
-    let mut h = Md5::new();
-    let mut f = BufReader::new(File::open(path)?);
-    let mut buf = vec![0u8; 1024 * 1024];
-    loop {
-        let n = f.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    Ok(format!("{:x}", h.finalize()))
-}
-
 pub fn verify_asset(path: &Path, asset: &Asset) -> Result<bool> {
     if !path.exists() {
         return Ok(false);
@@ -68,16 +38,6 @@ pub fn verify_asset(path: &Path, asset: &Asset) -> Result<bool> {
     }
     if let Some(expected) = asset.sha256 {
         if sha256_file(path)? != expected {
-            return Ok(false);
-        }
-    }
-    if let Some(expected) = asset.sha1 {
-        if sha1_file(path)? != expected {
-            return Ok(false);
-        }
-    }
-    if let Some(expected) = asset.md5 {
-        if md5_file(path)? != expected {
             return Ok(false);
         }
     }
@@ -181,14 +141,6 @@ pub fn gzip_image(rep: &dyn Reporter, src: &Path, dst: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn extract_7z(rep: &dyn Reporter, archive: &Path, outdir: &Path) -> Result<()> {
-    rep.log(&format!("extracting {}", archive.display()));
-    fs::create_dir_all(outdir)?;
-    sevenz_rust::decompress_file(archive, outdir)
-        .map_err(|e| anyhow::anyhow!("7z extraction failed: {e}"))?;
-    Ok(())
-}
-
 pub fn ensure_trebledroid(rep: &dyn Reporter, settings: &Settings) -> Result<PathBuf> {
     let xz = download_asset(rep, &TREBLEDROID.asset, &settings.trebledroid_xz())?;
     let img = settings.trebledroid_img();
@@ -226,13 +178,8 @@ pub fn ensure_lineage(
         return Ok(img);
     }
     let archive = download_asset(rep, &spec.asset, &settings.lineage_archive(variant))?;
-    let dir = settings.lineage_dir();
-    fs::create_dir_all(&dir)?;
-    if spec.archive_name.ends_with(".xz") {
-        decompress_xz(rep, &archive, &img)?;
-    } else {
-        extract_7z(rep, &archive, &dir)?;
-    }
+    fs::create_dir_all(settings.lineage_dir())?;
+    decompress_xz(rep, &archive, &img)?;
     if fs::metadata(&img).map(|m| m.len()).unwrap_or(0) != spec.img_size && spec.img_size != 0 {
         anyhow::bail!("{} has an unexpected size", img.display());
     }

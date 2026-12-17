@@ -51,7 +51,7 @@ This returns `_a` or `_b`. Use that letter as `<slot>` below.
 
 Use the release images:
 
-- `LineageOS-23.2-20260524-VANILLA-EXT4-GSI.7z`
+- `LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img.xz`
 - `LineageOS-23.2-2026.11.18-microG-gsi-btfixed.img.xz` (Bluetooth fix included)
 
 Extract the image if needed. The result must be a raw ext4 arm64 system image.

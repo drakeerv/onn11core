@@ -40,8 +40,6 @@ pub struct Asset {
     pub url: &'static str,
     pub file_name: &'static str,
     pub sha256: Option<&'static str>,
-    pub sha1: Option<&'static str>,
-    pub md5: Option<&'static str>,
     pub size: u64,
 }
 
@@ -57,8 +55,6 @@ pub const TREBLEDROID: TrebleDroid = TrebleDroid {
         url: "https://github.com/TrebleDroid/treble_experimentations/releases/download/ci-20250617/system-td-arm64-vanilla.img.xz",
         file_name: "system-td-arm64-vanilla.img.xz",
         sha256: Some("d06c66e45c6d1e8d61b45d1261a65cb7ccf2e7946739602011e500a12ae55ad6"),
-        sha1: None,
-        md5: None,
         size: 774_420_196,
     },
     xz_name: "system-td-arm64-vanilla.img.xz",
@@ -75,14 +71,12 @@ pub struct Lineage {
 
 pub const LINEAGE: Lineage = Lineage {
     asset: Asset {
-        url: "https://github.com/drakeerv/onn11core/releases/download/v0.1.0/LineageOS-23.2-20260524-VANILLA-EXT4-GSI.7z",
-        file_name: "LineageOS-23.2-20260524-VANILLA-EXT4-GSI.7z",
-        sha256: Some("4eba20225472917923c4ba6f2367ba99babcd4c847b03ddd97c315745c54c2da"),
-        sha1: None,
-        md5: None,
-        size: 922_022_276,
+        url: "https://github.com/drakeerv/onn11core/releases/download/v0.2.7/LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img.xz",
+        file_name: "LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img.xz",
+        sha256: Some("f1ef0c904ba60b9525f5312ba2edb5d443c6ded4d9017b8a2f320a1856af8a9d"),
+        size: 962_241_848,
     },
-    archive_name: "LineageOS-23.2-20260524-VANILLA-EXT4-GSI.7z",
+    archive_name: "LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img.xz",
     img_name: "LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img",
     img_size: 2_733_260_800,
 };
@@ -95,8 +89,6 @@ pub const LINEAGE_MICROG: Lineage = Lineage {
         url: "https://github.com/drakeerv/onn11core/releases/download/v0.1.0/LineageOS-23.2-2026.11.18-microG-gsi-btfixed.img.xz",
         file_name: "LineageOS-23.2-2026.11.18-microG-gsi-btfixed.img.xz",
         sha256: Some("88f0707b80f41753f8235d0b691faf0259ee8244ec08c3a89c8581aa230b72db"),
-        sha1: None,
-        md5: None,
         size: 1_165_612_400,
     },
     archive_name: "LineageOS-23.2-2026.11.18-microG-gsi-btfixed.img.xz",
@@ -104,17 +96,15 @@ pub const LINEAGE_MICROG: Lineage = Lineage {
     img_size: 3_071_406_080,
 };
 
-/// Same LineageOS 23.2 GSI but with Google apps.
+/// Same LineageOS 23.2 GSI but with Google apps, repacked as raw ext4 .img.xz.
 pub const LINEAGE_GAPPS: Lineage = Lineage {
     asset: Asset {
-        url: "https://sourceforge.net/projects/misterztr-gsi/files/LineageOS/Android%2016/LineageOS-23.2-20260524-GAPPS-EXT4-GSI.7z/download",
-        file_name: "LineageOS-23.2-20260524-GAPPS-EXT4-GSI.7z",
-        sha256: None,
-        sha1: Some("11e782a9207bcb9a6e163577eb5ac7ec577cfd99"),
-        md5: Some("8d5a503a0793c1498e23fde4528db62f"),
-        size: 1_167_859_370,
+        url: "https://github.com/drakeerv/onn11core/releases/download/v0.2.7/LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img.xz",
+        file_name: "LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img.xz",
+        sha256: Some("57dc04f0e892339030a8eb8fa2efcad1f6aaeec501cde90343eb4eb9df8c791a"),
+        size: 1_207_886_092,
     },
-    archive_name: "LineageOS-23.2-20260524-GAPPS-EXT4-GSI.7z",
+    archive_name: "LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img.xz",
     img_name: "LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img",
     img_size: 3_446_353_920,
 };
@@ -125,8 +115,6 @@ pub const STOCK_SMALL: Asset = Asset {
     url: "https://github.com/drakeerv/onn11core/releases/download/v0.2.0/onn11core-stock-small.tar.gz",
     file_name: "onn11core-stock-small.tar.gz",
     sha256: Some("7ac72f1457a1b1ef84f220438b06d6c944022b15c11900f8f4fd1750ae82f491"),
-    sha1: None,
-    md5: None,
     size: 37_901_042,
 };
 
@@ -135,8 +123,6 @@ pub const GKI: Asset = Asset {
     url: "https://github.com/drakeerv/onn11core/releases/download/v0.1.0/boot_b_gki.img",
     file_name: "boot_b_gki.img",
     sha256: Some("6e027aba53839030d00fe2cb8d390b32e8aaf1aaa93187c997c0e8b63630e89e"),
-    sha1: None,
-    md5: None,
     size: 18_960_384,
 };
 
@@ -148,8 +134,6 @@ pub const MAGISK: Asset = Asset {
     url: "https://github.com/topjohnwu/Magisk/releases/download/v31.1/Magisk-v31.1.apk",
     file_name: "Magisk-v31.1.apk",
     sha256: Some("89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7"),
-    sha1: None,
-    md5: None,
     size: 10_679_283,
 };
 
@@ -157,8 +141,6 @@ pub const PLAY_INTEGRITY_FIX: Asset = Asset {
     url: "https://github.com/osm0sis/PlayIntegrityFork/releases/download/v18/PlayIntegrityFork-v18.zip",
     file_name: "PlayIntegrityFork-v18.zip",
     sha256: Some("625ebe65631f761e1521009f10a205d74255adf2e35732923d65106643cad9a6"),
-    sha1: None,
-    md5: None,
     size: 227_895,
 };
 
