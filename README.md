@@ -59,6 +59,24 @@ data reset" screen. Choose Factory data reset with the volume keys, press
 Power, then confirm. Do not choose Try again. This initializes metadata
 encryption.
 
+## Update
+
+To update an existing LineageOS install without wiping userdata:
+
+```sh
+onn11core update
+```
+
+The update command detects the active slot and installed variant, downloads and
+verifies the matching GSI and patched stock DTBO, flashes `dtbo_<slot>` in LK
+fastboot, flashes `system_<slot>` in fastbootd, and reboots to Android. It does
+not flash boot, vbmeta, or init_boot, does not run `fastboot -w`, and does not
+use the Recovery factory reset. Use `--dry-run` to preview, `--yes` to skip the
+confirmation prompt, or `--variant vanilla|microg|gapps` if detection is
+unavailable. The tablet must be booted in Android with USB debugging enabled,
+an unlocked bootloader, and an installed LineageOS GSI. Switching variants
+still requires the fresh-install wizard.
+
 ## What the wizard does
 
 - If adb is already available, the wizard uses it.

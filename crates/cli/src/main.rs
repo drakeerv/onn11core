@@ -23,6 +23,18 @@ struct Cli {
 enum Cmd {
     /// Guided install
     Wizard,
+    /// Update the installed GSI in place, preserving userdata
+    Update {
+        /// Installed variant (auto-detected when omitted)
+        #[arg(long, value_parser = ["vanilla", "microg", "gapps"])]
+        variant: Option<String>,
+        /// Show the update plan without flashing
+        #[arg(long)]
+        dry_run: bool,
+        /// Skip the UPDATE confirmation prompt
+        #[arg(long)]
+        yes: bool,
+    },
     /// Read-only tablet state probe
     Probe,
     /// Show device and tool state
@@ -138,6 +150,17 @@ fn run() -> anyhow::Result<()> {
     match cmd {
         Cmd::Wizard => {
             wizard::run(&settings)?;
+        }
+        Cmd::Update {
+            variant: v,
+            dry_run,
+            yes,
+        } => {
+            let requested = match v {
+                Some(v) => Some(variant(&v)?),
+                None => None,
+            };
+            core::flash::update(&rep, &settings, requested, yes, dry_run)?;
         }
         Cmd::Probe => {
             wizard::probe(&settings)?;

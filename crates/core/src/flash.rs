@@ -7,6 +7,7 @@ use crate::proc;
 use crate::report::Reporter;
 use crate::{device, Result, Settings};
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -222,6 +223,232 @@ pub fn flash_gki(
     proc::fastboot_ok(rep, &["flash", &format!("boot_{slot}"), image_str])?;
     proc::fastboot_ok(rep, &["reboot"])?;
     rep.log("GKI kernel flashed. Revert with the stock boot image from your backup.");
+    Ok(())
+}
+
+fn variant_from_props(version: &str, release_type: &str, ota_url: &str) -> Option<Variant> {
+    let version = version.to_ascii_lowercase();
+    let release_type = release_type.to_ascii_lowercase();
+    let ota_url = ota_url.to_ascii_lowercase();
+    if version.contains("gapps") || release_type.contains("gapps") {
+        Some(Variant::Gapps)
+    } else if version.contains("vanilla") || release_type.contains("vanilla") {
+        Some(Variant::Vanilla)
+    } else if ota_url.contains("microg") || release_type.contains("microg") {
+        Some(Variant::MicroG)
+    } else {
+        None
+    }
+}
+
+fn detect_variant(rep: &dyn Reporter) -> Result<Option<Variant>> {
+    let props = device::getprops(rep)?;
+    let get = |key: &str| props.get(key).map(String::as_str).unwrap_or("");
+    if let Some(variant) = variant_from_props(
+        get("ro.lineage.version"),
+        get("ro.lineage.releasetype"),
+        get("ro.system.ota.json_url"),
+    ) {
+        return Ok(Some(variant));
+    }
+    let out = proc::adb(
+        rep,
+        &[
+            "shell",
+            "if [ -d /system/product/priv-app/FakeStore ]; then echo microg; elif [ -d /system/product/priv-app/Phonesky ]; then echo gapps; else echo vanilla; fi",
+        ],
+    )?;
+    Ok(match out.trim() {
+        "microg" => Some(Variant::MicroG),
+        "gapps" => Some(Variant::Gapps),
+        "vanilla" => Some(Variant::Vanilla),
+        _ => None,
+    })
+}
+
+/// Update an installed LineageOS GSI in place, preserving userdata.
+///
+/// The patched DTBO is flashed in LK fastboot and the system image is flashed
+/// in fastbootd. Boot, vbmeta, init_boot, and userdata are left untouched.
+pub fn update(
+    rep: &dyn Reporter,
+    settings: &Settings,
+    requested_variant: Option<Variant>,
+    yes: bool,
+    dry_run: bool,
+) -> Result<()> {
+    let mode = device::adb_mode();
+    if mode != device::AdbMode::Android {
+        anyhow::bail!(
+            "update needs the tablet booted in Android with USB debugging enabled (adb mode: {mode:?})"
+        );
+    }
+    let summary = device::require_model(rep)?;
+    if summary.locked != "0" {
+        anyhow::bail!("bootloader is locked; unlock first");
+    }
+    if summary.lineage.is_empty() {
+        anyhow::bail!("no LineageOS installation detected; use the wizard for a fresh install");
+    }
+    let slot = summary.slot.trim_start_matches('_').to_string();
+    if slot != "a" && slot != "b" {
+        anyhow::bail!("cannot determine active slot from ro.boot.slot_suffix={:?}", summary.slot);
+    }
+    let detected = detect_variant(rep)?;
+    let variant = match (requested_variant, detected) {
+        (Some(requested), Some(found)) if requested != found => {
+            anyhow::bail!(
+                "running variant is {} but --variant {} was requested; update keeps the installed variant (use the wizard to switch variants)",
+                found.label(),
+                requested.label()
+            );
+        }
+        (Some(requested), _) => requested,
+        (None, Some(found)) => found,
+        (None, None) => anyhow::bail!(
+            "could not detect the installed variant; pass --variant vanilla, microg, or gapps"
+        ),
+    };
+
+    let spec = variant.spec();
+    let system = format!("system_{slot}");
+    let dtbo_name = format!("dtbo_{slot}");
+    let image_size = spec.img_size;
+
+    rep.log("");
+    rep.log("Update plan");
+    rep.log(&format!("  variant: {}", variant.label()));
+    rep.log(&format!("  active slot: {slot}"));
+    rep.log("  userdata: preserved (no wipe, no factory reset)");
+    rep.log("  boot/vbmeta/init_boot: unchanged");
+    rep.log(&format!("  GSI asset: {}", spec.asset.file_name));
+    rep.log(&format!(
+        "  DTBO: patched {dtbo_name}.img from {}",
+        consts::STOCK_SMALL.file_name
+    ));
+    rep.log("");
+
+    if dry_run {
+        rep.log("dry run; would run:");
+        rep.log(&format!("  download and verify {}", spec.asset.url));
+        rep.log(&format!(
+            "  download and verify {} (extract patched DTBO)",
+            consts::STOCK_SMALL.url
+        ));
+        rep.log("  adb reboot bootloader");
+        rep.log(&format!("  fastboot flash {dtbo_name} <extracted {dtbo_name}.img>"));
+        rep.log("  fastboot reboot fastboot");
+        rep.log(&format!("  fastboot flash {system} <extracted {}>", spec.img_name));
+        rep.log("  fastboot reboot");
+        rep.log("  (userdata is not wiped and Recovery factory reset is not used)");
+        return Ok(());
+    }
+
+    if !yes {
+        print!("Type UPDATE to continue: ");
+        let _ = io::stdout().flush();
+        let mut line = String::new();
+        io::stdin().read_line(&mut line)?;
+        if line.trim() != "UPDATE" {
+            anyhow::bail!("update not confirmed; nothing changed");
+        }
+    }
+
+    let image = download::ensure_lineage(rep, settings, variant)?;
+    let actual_size = fs::metadata(&image)?.len();
+    if actual_size != image_size && image_size != 0 {
+        anyhow::bail!(
+            "{} has unexpected size {actual_size} (expected {image_size})",
+            image.display()
+        );
+    }
+    let stock = download::ensure_stock(rep, settings)?;
+    let dtbo = stock.join(format!("{dtbo_name}.img"));
+    if !dtbo.exists() {
+        anyhow::bail!("stock bundle is missing {dtbo_name}.img");
+    }
+
+    rep.log("rebooting to LK fastboot to flash patched DTBO");
+    proc::adb_ok(rep, &["reboot", "bootloader"])?;
+    device::wait_for_fastboot(rep, 180)?;
+
+    rep.log(&format!("flashing patched {dtbo_name}"));
+    let dtbo_str = dtbo
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("non-UTF8 dtbo path"))?;
+    proc::fastboot_ok(rep, &["flash", &dtbo_name, dtbo_str])?;
+
+    rep.log("rebooting to fastbootd to flash the system image");
+    proc::fastboot_ok(rep, &["reboot", "fastboot"])?;
+    device::wait_for_fastbootd(rep, 240)?;
+
+    let current = device::fastboot_getvar(rep, "current-slot")?;
+    if !current.is_empty() && current.trim().trim_start_matches('_') != slot {
+        anyhow::bail!("fastbootd is on slot {current:?}, expected {slot}");
+    }
+    let unlocked = device::fastboot_getvar(rep, "unlocked")?;
+    if !unlocked.is_empty() && !unlocked.to_lowercase().contains("yes") {
+        anyhow::bail!("bootloader reports unlocked={unlocked:?}");
+    }
+
+    let product = format!("product_{slot}");
+    let current_size = parse_size(&device::fastboot_getvar(
+        rep,
+        &format!("partition-size:{system}"),
+    )?)
+    .unwrap_or(0);
+    rep.log(&format!("{system} size: {current_size} bytes, image: {actual_size} bytes"));
+    if current_size < actual_size {
+        let product_size = parse_size(&device::fastboot_getvar(
+            rep,
+            &format!("partition-size:{product}"),
+        )?)
+        .unwrap_or(0);
+        if product_size > 0 {
+            rep.log(&format!("deleting {product} to free super space"));
+            let _ = proc::fastboot_ok(rep, &["delete-logical-partition", &product]);
+        }
+        let target = std::cmp::max(actual_size + 64 * 1024 * 1024, 3_000_000_000);
+        rep.log(&format!("resizing {system} to {target} bytes"));
+        proc::fastboot_ok(
+            rep,
+            &["resize-logical-partition", &system, &target.to_string()],
+        )?;
+        let now = parse_size(&device::fastboot_getvar(
+            rep,
+            &format!("partition-size:{system}"),
+        )?)
+        .unwrap_or(0);
+        if now < actual_size {
+            anyhow::bail!("{system} is still too small ({now} < {actual_size})");
+        }
+    }
+
+    rep.log(&format!("flashing {system} (userdata preserved)"));
+    let image_str = image
+        .to_str()
+        .ok_or_else(|| anyhow::anyhow!("non-UTF8 image path"))?;
+    proc::fastboot_ok(rep, &["flash", &system, image_str])?;
+
+    rep.log("rebooting to Android");
+    proc::fastboot_ok(rep, &["reboot"])?;
+    device::wait_for_adb(rep, 900, true)?;
+    let now = device::require_model(rep)?;
+    rep.log("");
+    rep.log("Update complete (userdata preserved)");
+    rep.log(&format!("  slot: {}", now.slot));
+    rep.log(&format!(
+        "  lineage: {}",
+        if now.lineage.is_empty() {
+            "GSI"
+        } else {
+            &now.lineage
+        }
+    ));
+    if let Ok(uname) = proc::adb(rep, &["shell", "uname", "-r"]) {
+        rep.log(&format!("  kernel: {}", uname.trim()));
+    }
+    rep.log("Do not run Factory data reset; your data was kept.");
     Ok(())
 }
 
@@ -534,4 +761,30 @@ pub fn install_fastbootd(
     rep.log("On the tablet choose Factory data reset, not Try again, then confirm.");
     let _ = proc::fastboot_ok(rep, &["reboot", "recovery"]);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_variant_from_lineage_props() {
+        assert_eq!(
+            variant_from_props("23.2-20260524-VANILLA-EXT4-GSI", "VANILLA", ""),
+            Some(Variant::Vanilla)
+        );
+        assert_eq!(
+            variant_from_props("23.2-20260524-GAPPS-EXT4-GSI", "GAPPS", ""),
+            Some(Variant::Gapps)
+        );
+        assert_eq!(
+            variant_from_props(
+                "23.2-20261118-UNOFFICIAL-GSI",
+                "UNOFFICIAL",
+                "https://sourceforge.net/projects/lineageos-4-microg/files/GSI/16/ota.json/download"
+            ),
+            Some(Variant::MicroG)
+        );
+        assert_eq!(variant_from_props("", "", ""), None);
+    }
 }

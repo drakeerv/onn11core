@@ -121,6 +121,20 @@ Revert with the stock boot image from your backup:
 fastboot flash boot_<slot> /path/to/backup/boot_<slot>.img
 ```
 
+## Updating an installed GSI
+
+If LineageOS is already installed, update in place without wiping userdata:
+
+```sh
+onn11core update
+```
+
+The tool auto-detects the variant and active slot, downloads and verifies the
+latest GSI and patched DTBO, flashes `dtbo_<slot>` in LK fastboot and
+`system_<slot>` in fastbootd, then reboots. It does not run `fastboot -w` or the
+Recovery factory reset. Preview with `--dry-run` or specify `--variant` if
+needed.
+
 ## Restore stock
 
 Restore the physical partitions in LK fastboot, then the super image:
