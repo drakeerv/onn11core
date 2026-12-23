@@ -44,6 +44,19 @@ pub fn verify_asset(path: &Path, asset: &Asset) -> Result<bool> {
     Ok(true)
 }
 
+fn asset_key(asset: &Asset) -> String {
+    match asset.sha256 {
+        Some(sha) => format!("{sha}:{}", asset.size),
+        None => format!("size:{}", asset.size),
+    }
+}
+
+fn marker_matches(path: &Path, key: &str) -> bool {
+    fs::read_to_string(path)
+        .map(|s| s.trim() == key)
+        .unwrap_or(false)
+}
+
 pub fn is_ext4(path: &Path) -> Result<bool> {
     let mut f = File::open(path)?;
     f.seek(SeekFrom::Start(0x438))?;
@@ -172,9 +185,14 @@ pub fn ensure_lineage(
 ) -> Result<PathBuf> {
     let spec = variant.spec();
     let img = settings.lineage_img(variant);
+    let marker = img.with_file_name(format!("{}.sha256", spec.img_name));
     let size_ok =
         spec.img_size == 0 || fs::metadata(&img).map(|m| m.len()).unwrap_or(0) == spec.img_size;
-    if img.exists() && size_ok && is_ext4(&img)? {
+    if img.exists()
+        && size_ok
+        && is_ext4(&img)?
+        && marker_matches(&marker, &asset_key(&spec.asset))
+    {
         return Ok(img);
     }
     let archive = download_asset(rep, &spec.asset, &settings.lineage_archive(variant))?;
@@ -184,6 +202,7 @@ pub fn ensure_lineage(
         anyhow::bail!("{} has an unexpected size", img.display());
     }
     check_ext4(&img)?;
+    fs::write(&marker, format!("{}\n", asset_key(&spec.asset)))?;
     Ok(img)
 }
 
@@ -208,18 +227,21 @@ pub fn ensure_custom_image(rep: &dyn Reporter, path: &Path) -> Result<PathBuf> {
 
 pub fn ensure_stock(rep: &dyn Reporter, settings: &Settings) -> Result<PathBuf> {
     let dir = settings.stock_dir();
+    let marker = dir.join(".bundle.sha256");
     let needed = [
         "vbmeta_a.img",
         "vbmeta_b.img",
         "init_boot_a.img",
         "init_boot_b.img",
     ];
-    if needed.iter().all(|n| dir.join(n).exists()) {
+    let key = asset_key(&crate::consts::STOCK_SMALL);
+    if needed.iter().all(|n| dir.join(n).exists()) && marker_matches(&marker, &key) {
         return Ok(dir);
     }
-    fs::create_dir_all(&dir)?;
     let bundle = download_asset(rep, &crate::consts::STOCK_SMALL, &settings.stock_bundle())?;
     rep.log("extracting stock images");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir)?;
     let mut archive = tar::Archive::new(GzDecoder::new(BufReader::new(File::open(&bundle)?)));
     archive.unpack(&dir)?;
     for name in needed {
@@ -227,5 +249,6 @@ pub fn ensure_stock(rep: &dyn Reporter, settings: &Settings) -> Result<PathBuf> 
             anyhow::bail!("stock bundle is missing {name}");
         }
     }
+    fs::write(&marker, format!("{key}\n"))?;
     Ok(dir)
 }

@@ -69,40 +69,43 @@ pub struct Lineage {
     pub img_size: u64,
 }
 
+/// LineageOS 23.2 vanilla GSI with the onn11core rooted-debugging and USB-C
+/// fixes applied.
 pub const LINEAGE: Lineage = Lineage {
     asset: Asset {
-        url: "https://github.com/drakeerv/onn11core/releases/download/v0.2.7/LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img.xz",
+        url: "https://github.com/drakeerv/onn11core/releases/download/v0.2.8/LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img.xz",
         file_name: "LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img.xz",
-        sha256: Some("f1ef0c904ba60b9525f5312ba2edb5d443c6ded4d9017b8a2f320a1856af8a9d"),
-        size: 962_241_848,
+        sha256: Some("b6df302a16173eb7ee829bf5beb2cc8fa38f4d191eff0d3fe5345e3d59abf1b6"),
+        size: 962_285_588,
     },
     archive_name: "LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img.xz",
     img_name: "LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img",
     img_size: 2_733_260_800,
 };
 
-/// LineageOS for microG, with the Bluetooth seapp/build.prop fix already
-/// applied. The image is hosted with the release so Windows users do not need
-/// debugfs.
+/// LineageOS for microG, with the Bluetooth seapp/build.prop fix and the
+/// onn11core rooted-debugging/USB-C fixes already applied. The image is hosted
+/// with the release so Windows users do not need debugfs.
 pub const LINEAGE_MICROG: Lineage = Lineage {
     asset: Asset {
-        url: "https://github.com/drakeerv/onn11core/releases/download/v0.1.0/LineageOS-23.2-2026.11.18-microG-gsi-btfixed.img.xz",
+        url: "https://github.com/drakeerv/onn11core/releases/download/v0.2.8/LineageOS-23.2-2026.11.18-microG-gsi-btfixed.img.xz",
         file_name: "LineageOS-23.2-2026.11.18-microG-gsi-btfixed.img.xz",
-        sha256: Some("88f0707b80f41753f8235d0b691faf0259ee8244ec08c3a89c8581aa230b72db"),
-        size: 1_165_612_400,
+        sha256: Some("1f2df94ddb66b219ef95d88f80a0cb95e70c7f66e387f6b90d7cfc4b029ca0ee"),
+        size: 1_089_013_016,
     },
     archive_name: "LineageOS-23.2-2026.11.18-microG-gsi-btfixed.img.xz",
     img_name: "LineageOS-23.2-2026.11.18-microG-gsi-btfixed.img",
     img_size: 3_071_406_080,
 };
 
-/// Same LineageOS 23.2 GSI but with Google apps, repacked as raw ext4 .img.xz.
+/// Same LineageOS 23.2 GSI but with Google apps, repacked as raw ext4 .img.xz
+/// with the onn11core rooted-debugging and USB-C fixes applied.
 pub const LINEAGE_GAPPS: Lineage = Lineage {
     asset: Asset {
-        url: "https://github.com/drakeerv/onn11core/releases/download/v0.2.7/LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img.xz",
+        url: "https://github.com/drakeerv/onn11core/releases/download/v0.2.8/LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img.xz",
         file_name: "LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img.xz",
-        sha256: Some("57dc04f0e892339030a8eb8fa2efcad1f6aaeec501cde90343eb4eb9df8c791a"),
-        size: 1_207_886_092,
+        sha256: Some("27b746f734ba6cb66938f7285917bd14e48932f5f9667242d8fa9956b77b914b"),
+        size: 1_207_898_516,
     },
     archive_name: "LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img.xz",
     img_name: "LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img",
@@ -111,11 +114,12 @@ pub const LINEAGE_GAPPS: Lineage = Lineage {
 
 /// Small stock images used by the fast path and the optional root install.
 /// The bundle contains only model firmware images, not per-device calibration.
+/// Its DTBO images are patched so the USB-C PD policy engine can run.
 pub const STOCK_SMALL: Asset = Asset {
-    url: "https://github.com/drakeerv/onn11core/releases/download/v0.2.0/onn11core-stock-small.tar.gz",
+    url: "https://github.com/drakeerv/onn11core/releases/download/v0.2.8/onn11core-stock-small.tar.gz",
     file_name: "onn11core-stock-small.tar.gz",
-    sha256: Some("7ac72f1457a1b1ef84f220438b06d6c944022b15c11900f8f4fd1750ae82f491"),
-    size: 37_901_042,
+    sha256: Some("8ca49083141d5e6fb4ad91c838eded04d50d023d37edd2e6c3b6dab1a897ac6f"),
+    size: 37_899_084,
 };
 
 /// Google GKI kernel built for the stock vendor module set.

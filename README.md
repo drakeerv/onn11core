@@ -82,6 +82,22 @@ encryption.
 Vendor modules stay stock. The stopgap does not package the source-built vendor
 modules. They are build artifacts for the official LineageOS port.
 
+## Device fixes
+
+The release GSIs include the onn 11 Core fixes:
+
+- SELinux `su` permissive rule so Developer options -> Rooted debugging and
+  `adb root` work without an adbd crash loop. The Rooted debugging switch still
+  gates `adb root` normally.
+- USB-C PD charging follows the negotiated TCPC power contract instead of being
+  stuck at 500 mA when a PD source or charge-through hub advertises USB data.
+- The stock bundle's DTBOs allow the USB-C PD policy engine to perform the data
+  role swap needed for charge-through hubs.
+
+For a USB-C hub with charge pass-through, connect the hub to the tablet first
+and then connect the charger to the hub so downstream USB devices (DAC,
+Ethernet, etc.) stay enumerated while charging.
+
 ## Probe
 
 A read-only state probe is available:

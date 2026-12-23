@@ -53,6 +53,7 @@ Use the release images:
 
 - `LineageOS-23.2-20260524-VANILLA-EXT4-GSI.img.xz`
 - `LineageOS-23.2-2026.11.18-microG-gsi-btfixed.img.xz` (Bluetooth fix included)
+- `LineageOS-23.2-20260524-GAPPS-EXT4-GSI.img.xz`
 
 Extract the image if needed. The result must be a raw ext4 arm64 system image.
 
